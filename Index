@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jogo do Lenhador - Online</title>
+  <style>
+    :root {
+      --green-foliage: #86efac;
+      --trunk-brown: #d97706;
+      --wood-log: #b45309;
+      --btn-bg: #ffffff;
+      --btn-active: #93c5fd;
+      --text-color: #334155;
+      --face-dark: #1e293b;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      background-color: #f8fafc;
+    }
+
+    .screen-half {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px;
+      position: relative;
+    }
+
+    #p1-side { border-right: 4px dashed rgba(255, 255, 255, 0.6); }
+
+    .header-info { text-align: center; color: var(--text-color); z-index: 10; }
+    .header-info h2 { font-size: 1.4rem; margin-bottom: 5px; }
+    .you-tag {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #059669;
+      background: #d1fae5;
+      padding: 2px 10px;
+      border-radius: 10px;
+      display: inline-block;
+      margin-bottom: 4px;
+    }
+
+    .stat-badge {
+      background: rgba(255, 255, 255, 0.7);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      margin: 2px;
+      display: inline-block;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    }
+
+    .game-scene {
+      position: relative;
+      width: 100%;
+      height: 55%;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+    }
+
+    .ground {
+      position: absolute;
+      bottom: 0; left: 0;
+      width: 100%; height: 40px;
+      background-color: #e7c9a3;
+      border-top: 10px solid #4ade80;
+    }
+
+    .lumberjack {
+      position: absolute;
+      bottom: 35px; left: 20%;
+      width: 50px; height: 70px;
+      border-radius: 25px 25px 10px 10px;
+      display: flex; justify-content: center; align-items: center;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+      transition: transform 0.1s ease;
+    }
+
+    #p1-jack { background-color: #f87171; }
+    #p2-jack { background-color: #60a5fa; }
+
+    .lumberjack.chopping { transform: rotate(15deg) translateX(10px); }
+
+    .face {
+      position: absolute; top: 14px; left: 50%;
+      transform: translateX(-50%);
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      z-index: 2;
+    }
+    .eyes-row { display: flex; gap: 8px; }
+    .eye { width: 6px; height: 6px; background-color: var(--face-dark); border-radius: 50%; transition: all 0.15s ease; }
+    .mouth { width: 12px; height: 2px; background-color: var(--face-dark); border-radius: 2px; transition: all 0.15s ease; }
+
+    .tongue {
+      display: none;
+      position: absolute;
+      width: 5px; height: 9px;
+      background-color: #f472b6;
+      border-radius: 2px 2px 3px 3px;
+      top: -7px; left: -9px;
+      transform: rotate(-40deg);
+      z-index: 3;
+    }
+
+    .lumberjack.mood-happy .eye { width: 10px; height: 4px; border-radius: 2px; }
+    .lumberjack.mood-happy .eye-left { transform: rotate(25deg); }
+    .lumberjack.mood-happy .eye-right { transform: rotate(-25deg); }
+    .lumberjack.mood-happy .mouth {
+      width: 16px; height: 9px; background-color: var(--face-dark);
+      clip-path: polygon(0% 100%, 100% 100%, 100% 30%, 15% 0%); border-radius: 0;
+    }
+
+    .lumberjack.mood-tired .eye { width: 8px; height: 3px; border-radius: 2px; margin-top: 4px; }
+    .lumberjack.mood-tired .mouth {
+      width: 13px; height: 6px; background-color: transparent;
+      border: 2px solid transparent;
+      border-top-color: var(--face-dark); border-left-color: var(--face-dark); border-right-color: var(--face-dark);
+      border-radius: 14px 14px 0 0 / 10px 10px 0 0;
+    }
+
+    .lumberjack.mood-effort .eye { width: 8px; height: 2px; border-radius: 2px; margin-top: 4px; }
+    .lumberjack.mood-effort .eye-left { transform: rotate(12deg); }
+    .lumberjack.mood-effort .eye-right { transform: rotate(-12deg); }
+    .lumberjack.mood-effort .mouth {
+      width: 14px; height: 6px;
+      background: repeating-linear-gradient(90deg, #ffffff 0 3px, var(--face-dark) 3px 4px);
+      border-radius: 2px;
+    }
+
+    .lumberjack.mood-concentrated .eye { width: 9px; height: 2px; border-radius: 2px; margin-top: 4px; }
+    .lumberjack.mood-concentrated .eye-left { transform: rotate(8deg); }
+    .lumberjack.mood-concentrated .eye-right { transform: rotate(-8deg); }
+    .lumberjack.mood-concentrated .mouth { width: 10px; height: 2px; border-radius: 2px; }
+    .lumberjack.mood-concentrated .tongue { display: block; }
+
+    .axe {
+      position: absolute; right: -20px; top: 26px;
+      width: 30px; height: 30px;
+      transform-origin: 15% 85%;
+      transform: rotate(-15deg);
+    }
+    .axe-handle {
+      position: absolute; bottom: 0; left: 7px;
+      width: 5px; height: 27px;
+      background: linear-gradient(180deg, #b45309, #78350f);
+      border-radius: 3px;
+      transform: rotate(-20deg);
+      transform-origin: bottom center;
+      box-shadow: inset -1px 0 1px rgba(0,0,0,0.2);
+    }
+    .axe-head {
+      position: absolute; top: -3px; left: -2px;
+      width: 22px; height: 17px;
+      background: linear-gradient(135deg, #f1f5f9, #94a3b8);
+      clip-path: polygon(0% 42%, 58% 0%, 100% 18%, 100% 82%, 58% 100%, 0% 58%);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.3);
+      transform: rotate(-20deg);
+      transform-origin: bottom left;
+    }
+
+    @keyframes swingAxe {
+      0% { transform: rotate(-15deg); }
+      40% { transform: rotate(70deg); }
+      70% { transform: rotate(80deg); }
+      100% { transform: rotate(-15deg); }
+    }
+    .lumberjack.chopping .axe { animation: swingAxe 0.3s ease-out; }
+
+    .sharpen-file {
+      position: absolute; right: -12px; top: 24px;
+      width: 16px; height: 5px;
+      background: repeating-linear-gradient(90deg, #cbd5e1 0 2px, #94a3b8 2px 4px);
+      border-radius: 2px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+      transform-origin: left center;
+      opacity: 0; z-index: 6; pointer-events: none;
+    }
+    .sharpen-file.active { opacity: 1; animation: fileRub 0.22s ease-in-out infinite; }
+    @keyframes fileRub {
+      0%, 100% { transform: translateY(-4px) rotate(-8deg); }
+      50% { transform: translateY(5px) rotate(-28deg); }
+    }
+
+    .spark-particle {
+      position: absolute; right: -6px; top: 20px;
+      width: 4px; height: 4px;
+      background-color: #fde047;
+      box-shadow: 0 0 5px 1px #facc15;
+      border-radius: 1px;
+      z-index: 7; pointer-events: none;
+      animation: sparkFly 0.4s ease-out forwards;
+    }
+    @keyframes sparkFly {
+      0% { opacity: 1; transform: translate(0, 0) scale(1); }
+      100% { opacity: 0; transform: translate(var(--sx, 6px), var(--sy, -8px)) scale(0.3); }
+    }
+
+    .tree-container {
+      position: absolute; bottom: 35px; left: 55%;
+      width: 80px; height: 200px;
+      transform-origin: bottom center;
+      transition: transform 0.4s cubic-bezier(0.5, 0, 0.5, 1), opacity 0.4s ease;
+    }
+    .tree-trunk {
+      position: absolute; bottom: 0; left: 30px;
+      width: 20px; height: 120px;
+      background-color: var(--trunk-brown);
+      border-radius: 10px;
+    }
+    .tree-leaves {
+      position: absolute; top: 0; left: 0;
+      width: 80px; height: 100px;
+      background-color: var(--green-foliage);
+      border-radius: 40px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+    }
+
+    @keyframes shake {
+      0% { transform: translateX(0); }
+      25% { transform: translateX(-4px) rotate(-2deg); }
+      50% { transform: translateX(4px) rotate(2deg); }
+      75% { transform: translateX(-2px) rotate(-1deg); }
+      100% { transform: translateX(0); }
+    }
+    .tree-container.shaking { animation: shake 0.2s ease; }
+    .tree-container.falling { transform: rotate(-90deg); opacity: 0; }
+    .tree-container.offscreen {
+      transition: none !important;
+      transform: translateX(120px) rotate(0deg);
+      opacity: 1;
+    }
+
+    .wood-particle {
+      position: absolute; font-size: 24px; font-weight: bold;
+      color: var(--wood-log);
+      animation: floatUp 1s ease-out forwards;
+      pointer-events: none; z-index: 20;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-80px) scale(1.3); }
+    }
+
+    .progress-bar-container {
+      width: 80%; height: 16px;
+      background-color: rgba(255,255,255,0.8);
+      border-radius: 10px; overflow: hidden;
+      margin-bottom: 10px;
+      box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .progress-bar {
+      height: 100%; width: 0%;
+      background-color: #4ade80;
+      transition: width 0.2s ease;
+      border-radius: 10px;
+    }
+
+    .controls { display: flex; gap: 15px; width: 100%; max-width: 320px; margin-bottom: 10px; min-height: 62px; }
+    .controls.hidden-side { visibility: hidden; }
+
+    .btn {
+      flex: 1; padding: 15px 10px;
+      font-size: 1rem; font-weight: 700; color: var(--text-color);
+      background-color: var(--btn-bg);
+      border: 3px solid #e2e8f0;
+      border-radius: 18px;
+      cursor: pointer;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+      transition: all 0.15s ease;
+      position: relative; overflow: hidden;
+    }
+    .btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 3px rgba(0,0,0,0.05); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .btn-progress {
+      position: absolute; top: 0; left: 0; height: 100%; width: 0%;
+      background-color: rgba(147, 197, 253, 0.4);
+      pointer-events: none;
+    }
+
+    .winner-overlay {
+      position: absolute; inset: 0;
+      background: rgba(255, 255, 255, 0.9);
+      display: none; flex-direction: column; justify-content: center; align-items: center;
+      z-index: 100; text-align: center; padding: 20px;
+    }
+    .winner-overlay h1 { font-size: 2.2rem; color: #059669; margin-bottom: 15px; }
+    .reset-btn {
+      padding: 12px 24px; font-size: 1.1rem; font-weight: bold;
+      background-color: #34d399; color: white; border: none; border-radius: 12px; cursor: pointer;
+    }
+    .waiting-msg { font-size: 0.95rem; color: var(--text-color); font-weight: 600; }
+
+    .click-blocker { position: absolute; inset: 0; z-index: 25; display: none; }
+    .click-blocker.active { display: block; }
+
+    .searching-overlay {
+      position: absolute; top: 8%; left: 50%;
+      transform: translateX(-50%);
+      width: 170px;
+      background: rgba(255, 255, 255, 0.95);
+      border: 2px solid #e2e8f0; border-radius: 14px;
+      padding: 10px 14px; text-align: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      z-index: 30; display: none;
+    }
+    .searching-overlay.active { display: block; }
+    .searching-overlay .search-text { font-size: 0.78rem; font-weight: 700; color: #475569; margin-bottom: 6px; }
+    .searching-overlay .search-bar { width: 100%; height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden; }
+    .searching-overlay .search-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #60a5fa, #3b82f6); border-radius: 4px; }
+
+    .game-over-subtitle { font-size: 1.1rem; color: var(--text-color); font-weight: 700; margin-bottom: 15px; }
+
+    .round-winner-overlay {
+      position: fixed; inset: 0;
+      background: rgba(255, 255, 255, 0.92);
+      display: none; justify-content: center; align-items: center; z-index: 150;
+    }
+    .round-winner-overlay h1 { font-size: 1.8rem; color: #2563eb; text-align: center; padding: 0 20px; }
+
+    .menu-overlay {
+      position: fixed; inset: 0; z-index: 300;
+      background: linear-gradient(135deg, #86efac, #fef3c7);
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      text-align: center; padding: 20px;
+    }
+    .menu-overlay h1 { font-size: 2.4rem; color: var(--text-color); margin-bottom: 20px; text-shadow: 2px 2px 0 rgba(255,255,255,0.6); }
+
+    .menu-screen { display: none; flex-direction: column; align-items: center; }
+    .menu-screen.active { display: flex; }
+    .menu-subtitle { font-size: 1.05rem; color: var(--text-color); margin-bottom: 20px; }
+
+    .menu-start-btn {
+      padding: 16px 40px; font-size: 1.2rem; font-weight: 700;
+      background-color: #34d399; color: white; border: none; border-radius: 14px;
+      cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+    .menu-start-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .hat-options { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; max-width: 320px; }
+    .hat-option-btn {
+      padding: 18px 10px; font-size: 1rem; font-weight: 700; color: var(--text-color);
+      background-color: #ffffff; border: 3px solid #e2e8f0; border-radius: 16px;
+      cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+    }
+    .hat-option-btn:active { transform: translateY(2px); }
+
+    .countdown-number {
+      font-size: 5rem; font-weight: 900; color: var(--text-color);
+      text-shadow: 2px 2px 0 rgba(255,255,255,0.6); min-height: 80px;
+    }
+    .countdown-number.count-anim { animation: countFadeUp 0.7s ease forwards; }
+    @keyframes countFadeUp {
+      0% { opacity: 0; transform: translateY(50px); }
+      35% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .countdown-number.go-anim { color: #059669; animation: goFlyUp 0.7s ease-in forwards; }
+    @keyframes goFlyUp {
+      0% { opacity: 0; transform: translateY(50px) scale(0.8); }
+      30% { opacity: 1; transform: translateY(0) scale(1.15); }
+      55% { opacity: 1; transform: translateY(-15px) scale(1); }
+      100% { opacity: 0; transform: translateY(-90px) scale(0.9); }
+    }
+
+    .share-box {
+      margin-top: 18px;
+      background: rgba(255,255,255,0.85);
+      border: 2px dashed #94a3b8;
+      border-radius: 12px;
+      padding: 12px 16px;
+      max-width: 320px;
+    }
+    .share-box p { font-size: 0.85rem; color: var(--text-color); margin-bottom: 8px; }
+    .share-link-row { display: flex; gap: 8px; }
+    .share-link-row input {
+      flex: 1; padding: 8px; border-radius: 8px; border: 2px solid #e2e8f0;
+      font-size: 0.8rem; color: var(--text-color);
+    }
+    .share-link-row button {
+      padding: 8px 12px; border: none; border-radius: 8px;
+      background-color: #3b82f6; color: white; font-weight: 700; cursor: pointer;
+    }
+
+    .conn-status {
+      position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+      z-index: 400; font-size: 0.8rem; font-weight: 700;
+      padding: 6px 14px; border-radius: 20px;
+      background: rgba(0,0,0,0.75); color: white;
+      display: none;
+    }
+    .conn-status.show { display: block; }
+
+    .hat {
+      position: absolute; top: -14px; left: 50%;
+      transform: translateX(-50%);
+      width: 22px; height: 16px; z-index: 3; display: none;
+    }
+    .hat.show { display: block; }
+    .hat.hat-cartola { background: #1e293b; width: 20px; height: 20px; top: -20px; border-radius: 3px 3px 0 0; }
+    .hat.hat-cartola::after {
+      content: ''; position: absolute; bottom: -4px; left: -7px; width: 34px; height: 4px;
+      background: #1e293b; border-radius: 2px;
+    }
+    .hat.hat-bone { background: #ef4444; width: 26px; height: 14px; top: -12px; border-radius: 14px 14px 0 0; }
+    .hat.hat-bone::after {
+      content: ''; position: absolute; bottom: 2px; right: -10px; width: 14px; height: 6px;
+      background: #ef4444; border-radius: 0 8px 8px 0;
+    }
+    .hat.hat-laco { background: #db2777; width: 6px; height: 8px; top: -6px; border-radius: 2px; }
+    .hat.hat-laco::before, .hat.hat-laco::after {
+      content: ''; position: absolute; top: -3px; width: 12px; height: 14px; background: #ec4899;
+    }
+    .hat.hat-laco::before { right: 4px; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+    .hat.hat-laco::after { left: 4px; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+    .hat.hat-palha { background: #eab308; width: 38px; height: 8px; top: -6px; border-radius: 50%; }
+    .hat.hat-palha::after {
+      content: ''; position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
+      width: 18px; height: 14px; background: #eab308; border-radius: 50% 50% 0 0;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="conn-status" id="conn-status"></div>
+
+  <!-- Jogador 1 -->
+  <div class="screen-half" id="p1-side">
+    <div class="header-info">
+      <div class="you-tag" id="p1-you-tag" style="visibility:hidden;">VOCÊ</div>
+      <h2>Jogador 1</h2>
+      <div class="stat-badge">Rodada: <span id="p1-round">1</span>/3</div>
+      <div class="stat-badge">Árvores: <span id="p1-trees">0</span>/<span id="p1-target">5</span></div>
+      <div class="stat-badge">Força de Corte: <span id="p1-power">15</span>%</div>
+    </div>
+
+    <div class="game-scene" id="p1-scene">
+      <div class="lumberjack" id="p1-jack">
+        <div class="hat" id="p1-hat"></div>
+        <div class="face">
+          <div class="eyes-row"><div class="eye eye-left"></div><div class="eye eye-right"></div></div>
+          <div class="mouth"></div>
+          <div class="tongue"></div>
+        </div>
+        <div class="axe"><div class="axe-handle"></div><div class="axe-head"></div></div>
+        <div class="sharpen-file" id="p1-file"></div>
+      </div>
+      <div class="tree-container" id="p1-tree">
+        <div class="tree-leaves"></div><div class="tree-trunk"></div>
+      </div>
+      <div class="ground"></div>
+      <div class="click-blocker" id="p1-blocker"></div>
+      <div class="searching-overlay" id="p1-search">
+        <div class="search-text">Achando nova árvore...</div>
+        <div class="search-bar"><div class="search-bar-fill" id="p1-search-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="progress-bar-container"><div class="progress-bar" id="p1-progress"></div></div>
+
+    <div class="controls" id="p1-controls">
+      <button class="btn" id="p1-btn-chop" onclick="sendAction('chop')">
+        Cortar<div class="btn-progress" id="p1-chop-prog"></div>
+      </button>
+      <button class="btn" id="p1-btn-sharpen" onclick="sendAction('sharpen')">
+        Afiar (2s)<div class="btn-progress" id="p1-sharp-prog"></div>
+      </button>
+    </div>
+  </div>
+
+  <!-- Jogador 2 -->
+  <div class="screen-half" id="p2-side">
+    <div class="header-info">
+      <div class="you-tag" id="p2-you-tag" style="visibility:hidden;">VOCÊ</div>
+      <h2>Jogador 2</h2>
+      <div class="stat-badge">Rodada: <span id="p2-round">1</span>/3</div>
+      <div class="stat-badge">Árvores: <span id="p2-trees">0</span>/<span id="p2-target">5</span></div>
+      <div class="stat-badge">Força de Corte: <span id="p2-power">15</span>%</div>
+    </div>
+
+    <div class="game-scene" id="p2-scene">
+      <div class="lumberjack" id="p2-jack">
+        <div class="hat" id="p2-hat"></div>
+        <div class="face">
+          <div class="eyes-row"><div class="eye eye-left"></div><div class="eye eye-right"></div></div>
+          <div class="mouth"></div>
+          <div class="tongue"></div>
+        </div>
+        <div class="axe"><div class="axe-handle"></div><div class="axe-head"></div></div>
+        <div class="sharpen-file" id="p2-file"></div>
+      </div>
+      <div class="tree-container" id="p2-tree">
+        <div class="tree-leaves"></div><div class="tree-trunk"></div>
+      </div>
+      <div class="ground"></div>
+      <div class="click-blocker" id="p2-blocker"></div>
+      <div class="searching-overlay" id="p2-search">
+        <div class="search-text">Achando nova árvore...</div>
+        <div class="search-bar"><div class="search-bar-fill" id="p2-search-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="progress-bar-container"><div class="progress-bar" id="p2-progress"></div></div>
+
+    <div class="controls" id="p2-controls">
+      <button class="btn" id="p2-btn-chop" onclick="sendAction('chop')">
+        Cortar<div class="btn-progress" id="p2-chop-prog"></div>
+      </button>
+      <button class="btn" id="p2-btn-sharpen" onclick="sendAction('sharpen')">
+        Afiar (2s)<div class="btn-progress" id="p2-sharp-prog"></div>
+      </button>
+    </div>
+  </div>
+
+  <!-- Tela de Vitória final -->
+  <div class="winner-overlay" id="winner-modal">
+    <h1 id="winner-text">Jogador 1 Venceu!</h1>
+    <p class="game-over-subtitle">Fim de Jogo!</p>
+    <button class="reset-btn" id="reset-btn" onclick="sendAction('reset_game')" style="display:none;">Jogar Novamente</button>
+    <p class="waiting-msg" id="waiting-reset-msg" style="display:none;">Aguardando o anfitrião reiniciar...</p>
+  </div>
+
+  <!-- Vitória de rodada (temporária) -->
+  <div class="round-winner-overlay" id="round-winner-modal">
+    <h1 id="round-winner-text">Jogador 1 venceu a rodada!</h1>
+  </div>
+
+  <!-- Menu Inicial -->
+  <div class="menu-overlay" id="menu-overlay">
+    <div class="menu-screen active" id="menu-screen-start">
+      <h1>Lenhadores</h1>
+      <p class="menu-subtitle" id="waiting-players-msg">Conectando...</p>
+      <button class="menu-start-btn" id="host-continue-btn" onclick="sendAction('go_to_hat_select')" style="display:none;">Iniciar</button>
+      <div class="share-box" id="share-box" style="display:none;">
+        <p>Envie este link pro Jogador 2:</p>
+        <div class="share-link-row">
+          <input type="text" id="share-link-input" readonly>
+          <button onclick="copyShareLink()">Copiar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="menu-screen" id="menu-screen-hats">
+      <h1>Lenhadores</h1>
+      <p class="menu-subtitle" id="hat-select-msg">Escolha o chapéu dos lenhadores:</p>
+      <div class="hat-options" id="hat-options">
+        <button class="hat-option-btn" onclick="selectHat('cartola')">🎩 Cartola</button>
+        <button class="hat-option-btn" onclick="selectHat('bone')">🧢 Boné</button>
+        <button class="hat-option-btn" onclick="selectHat('laco')">🎀 Laçinho</button>
+        <button class="hat-option-btn" onclick="selectHat('palha')">👒 Chapéu de Palha</button>
+      </div>
+    </div>
+
+    <div class="menu-screen" id="menu-screen-ready">
+      <h1>Lenhadores</h1>
+      <p class="menu-subtitle" id="ready-msg">Prontos para começar?</p>
+      <button class="menu-start-btn" id="start-game-btn" onclick="sendAction('start_game')" style="display:none;">Iniciar</button>
+    </div>
+
+    <div class="menu-screen" id="menu-screen-countdown">
+      <div class="countdown-number" id="countdown-number"></div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Constantes visuais ----------
+    const ROUNDS = [5, 7, 10];
+
+    let myPlayer = null;
+    let roomId = null;
+    let sparkIntervals = { 1: null, 2: null };
+    let socket = null;
+
+    function otherPlayer(pId) { return pId === 1 ? 2 : 1; }
+
+    // ---------- Conexão ----------
+    function connect() {
+      const params = new URLSearchParams(location.search);
+      const roomParam = (params.get('room') || '').toUpperCase();
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      const url = `${proto}://${location.host}/${roomParam ? `?room=${roomParam}` : ''}`;
+
+      socket = new WebSocket(url);
+      socket.onmessage = (ev) => handleServerMessage(JSON.parse(ev.data));
+      socket.onclose = () => showConnStatus('Conexão perdida. Recarregue a página.', true);
+      socket.onerror = () => showConnStatus('Erro de conexão.', true);
+    }
+
+    function sendAction(type, extra) {
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify(Object.assign({ type }, extra || {})));
+      }
+    }
+
+    function showConnStatus(text, persistent) {
+      const el = document.getElementById('conn-status');
+      el.textContent = text;
+      el.classList.add('show');
+      if (!persistent) setTimeout(() => el.classList.remove('show'), 2500);
+    }
+
+    // ---------- Setup de identidade / visibilidade ----------
+    function setupVisibility() {
+      // Marca "VOCÊ" e esconde os controles do adversário
+      document.getElementById(`p${myPlayer}-you-tag`).style.visibility = 'visible';
+      document.getElementById(`p${otherPlayer(myPlayer)}-controls`).classList.add('hidden-side');
+
+      // Só o anfitrião (jogador 1) vê os botões de menu/host
+      const isHost = myPlayer === 1;
+      document.getElementById('host-continue-btn').style.display = isHost ? 'inline-block' : 'none';
+      document.getElementById('hat-options').style.display = isHost ? 'grid' : 'none';
+      document.getElementById('start-game-btn').style.display = isHost ? 'inline-block' : 'none';
+    }
+
+    function updateShareLink() {
+      if (myPlayer !== 1) return;
+      const link = `${location.origin}${location.pathname}?room=${roomId}`;
+      document.getElementById('share-link-input').value = link;
+      document.getElementById('share-box').style.display = 'block';
+    }
+
+    function copyShareLink() {
+      const input = document.getElementById('share-link-input');
+      input.select();
+      navigator.clipboard?.writeText(input.value);
+      showConnStatus('Link copiado!');
+    }
+
+    function updateWaitingMsg(connected) {
+      const msg = document.getElementById('waiting-players-msg');
+      if (connected >= 2) {
+        msg.textContent = myPlayer === 1 ? 'Jogador 2 conectado!' : 'Os dois jogadores estão prontos.';
+      } else {
+        msg.textContent = myPlayer === 1
+          ? 'Aguardando o Jogador 2 entrar pelo link...'
+          : 'Conectado! Aguardando o anfitrião...';
+      }
+    }
+
+    // ---------- Mensagens do servidor ----------
+    function handleServerMessage(msg) {
+      switch (msg.type) {
+        case 'welcome':
+          myPlayer = msg.player;
+          roomId = msg.room;
+          setupVisibility();
+          updateShareLink();
+          updateWaitingMsg(msg.connected);
+          applyFullState(msg.state);
+          break;
+
+        case 'room_full':
+          document.body.innerHTML = '<div style="display:flex;height:100vh;align-items:center;justify-content:center;font-size:1.3rem;color:#334155;text-align:center;padding:20px;">Essa sala já tem 2 jogadores. Peça um novo link pro anfitrião.</div>';
+          break;
+
+        case 'player_joined':
+        case 'player_left':
+          updateWaitingMsg(msg.connected);
+          if (msg.type === 'player_left') showConnStatus('O outro jogador saiu.', true);
+          break;
+
+        case 'phase_change':
+          goToPhaseScreen(msg.phase);
+          break;
+
+        case 'hat_selected':
+          applyHat(msg.hat);
+          break;
+
+        case 'countdown_start':
+          goToPhaseScreen('countdown');
+          runCountdown();
+          break;
+
+        case 'action_start':
+          onActionStart(msg.player, msg.action, msg.duration);
+          break;
+
+        case 'chop_result':
+          onChopResult(msg);
+          break;
+
+        case 'sharpen_result':
+          onSharpenResult(msg);
+          break;
+
+        case 'busy':
+          setButtonsState(msg.player, msg.busy);
+          break;
+
+        case 'tree_search_start':
+          startTreeSearchVisual(msg.player, msg.duration);
+          break;
+
+        case 'round_win':
+          showRoundWinnerOverlay(msg.winner);
+          break;
+
+        case 'next_round':
+          applyNextRound(msg.roundIndex, msg.target);
+          break;
+
+        case 'game_over':
+          endGame(msg.winner);
+          break;
+
+        case 'game_reset':
+          resetLocalUI();
+          applyFullState(msg.state);
+          goToPhaseScreen(msg.state.phase === 'hatSelect' ? 'hatSelect' : 'waiting');
+          break;
+      }
+    }
+
+    function goToPhaseScreen(phase) {
+      const screens = ['menu-screen-start', 'menu-screen-hats', 'menu-screen-ready', 'menu-screen-countdown'];
+      screens.forEach(id => document.getElementById(id).classList.remove('active'));
+      document.getElementById('menu-overlay').style.display = 'flex';
+
+      if (phase === 'waiting') document.getElementById('menu-screen-start').classList.add('active');
+      else if (phase === 'hatSelect') document.getElementById('menu-screen-hats').classList.add('active');
+      else if (phase === 'ready') document.getElementById('menu-screen-ready').classList.add('active');
+      else if (phase === 'countdown') document.getElementById('menu-screen-countdown').classList.add('active');
+      else if (phase === 'playing') document.getElementById('menu-overlay').style.display = 'none';
+    }
+
+    function applyFullState(state) {
+      [1, 2].forEach(id => {
+        document.getElementById(`p${id}-round`).innerText = state.currentRoundIndex + 1;
+        document.getElementById(`p${id}-trees`).innerText = state.players[id].roundTrees;
+        document.getElementById(`p${id}-target`).innerText = ROUNDS[state.currentRoundIndex] ?? ROUNDS[ROUNDS.length - 1];
+        document.getElementById(`p${id}-power`).innerText = state.players[id].power;
+        const pct = Math.min(100, (state.players[id].treeHP / state.players[id].treeMaxHP) * 100);
+        document.getElementById(`p${id}-progress`).style.width = pct + '%';
+        setButtonsState(id, state.players[id].isBusy || state.phase !== 'playing');
+        updateMood(id, state.players[id].power);
+      });
+      if (state.hat) applyHat(state.hat);
+      goToPhaseScreen(state.phase);
+    }
+
+    function selectHat(hatName) {
+      sendAction('select_hat', { hat: hatName });
+    }
+
+    function applyHat(hatName) {
+      const hatClasses = ['hat-cartola', 'hat-bone', 'hat-laco', 'hat-palha'];
+      [1, 2].forEach(id => {
+        const hat = document.getElementById(`p${id}-hat`);
+        hat.classList.remove(...hatClasses, 'show');
+        hat.classList.add(`hat-${hatName}`, 'show');
+      });
+    }
+
+    function runCountdown() {
+      const numberEl = document.getElementById('countdown-number');
+      const sequence = ['3', '2', '1'];
+      let i = 0;
+
+      function showNext() {
+        if (i < sequence.length) {
+          numberEl.textContent = sequence[i];
+          numberEl.className = 'countdown-number';
+          void numberEl.offsetWidth;
+          numberEl.classList.add('count-anim');
+          i++;
+          setTimeout(showNext, 700);
+        } else {
+          numberEl.textContent = 'Já!';
+          numberEl.className = 'countdown-number';
+          void numberEl.offsetWidth;
+          numberEl.classList.add('go-anim');
+          // O servidor manda 'phase_change: playing' perto desse momento,
+          // que fecha o menu-overlay automaticamente.
+        }
+      }
+      showNext();
+    }
+
+    // ---------- Ações visuais (cortar / afiar) ----------
+    function onActionStart(pId, action, duration) {
+      setButtonsState(pId, true);
+      if (action === 'chop') {
+        const prog = document.getElementById(`p${pId}-chop-prog`);
+        animateProgress(prog, duration);
+      } else if (action === 'sharpen') {
+        const prog = document.getElementById(`p${pId}-sharp-prog`);
+        animateProgress(prog, duration);
+
+        const jack = document.getElementById(`p${pId}-jack`);
+        const file = document.getElementById(`p${pId}-file`);
+        jack.classList.add('mood-concentrated');
+        file.classList.add('active');
+
+        sparkIntervals[pId] = setInterval(() => spawnSpark(pId), 110);
+        setTimeout(() => {
+          clearInterval(sparkIntervals[pId]);
+          jack.classList.remove('mood-concentrated');
+          file.classList.remove('active');
+        }, duration);
+      }
+    }
+
+    function onChopResult(msg) {
+      const pId = msg.player;
+      const jack = document.getElementById(`p${pId}-jack`);
+      const tree = document.getElementById(`p${pId}-tree`);
+
+      jack.classList.add('chopping', 'mood-effort');
+      tree.classList.add('shaking');
+      setTimeout(() => {
+        jack.classList.remove('chopping', 'mood-effort');
+        tree.classList.remove('shaking');
+      }, 300);
+
+      document.getElementById(`p${pId}-trees`).innerText = msg.roundTrees;
+      document.getElementById(`p${pId}-target`).innerText = msg.target;
+      document.getElementById(`p${pId}-power`).innerText = msg.power;
+      const pct = Math.min(100, (msg.treeHP / msg.treeMaxHP) * 100);
+      document.getElementById(`p${pId}-progress`).style.width = pct + '%';
+      updateMood(pId, msg.power);
+
+      if (msg.treeFell) {
+        triggerTreeFallVisual(pId);
+      }
+    }
+
+    function onSharpenResult(msg) {
+      document.getElementById(`p${msg.player}-power`).innerText = msg.power;
+      updateMood(msg.player, msg.power);
+    }
+
+    function spawnSpark(pId) {
+      const jack = document.getElementById(`p${pId}-jack`);
+      const spark = document.createElement('div');
+      spark.className = 'spark-particle';
+      const sx = (Math.random() * 10 + 4).toFixed(1) + 'px';
+      const sy = (Math.random() * -12 - 2).toFixed(1) + 'px';
+      spark.style.setProperty('--sx', sx);
+      spark.style.setProperty('--sy', sy);
+      spark.style.top = (18 + Math.random() * 6) + 'px';
+      jack.appendChild(spark);
+      setTimeout(() => spark.remove(), 400);
+    }
+
+    function animateProgress(element, duration) {
+      let start = null;
+      function step(ts) {
+        if (!start) start = ts;
+        const elapsed = ts - start;
+        const pct = Math.min(100, (elapsed / duration) * 100);
+        element.style.width = pct + '%';
+        if (elapsed < duration) requestAnimationFrame(step);
+        else element.style.width = '0%';
+      }
+      requestAnimationFrame(step);
+    }
+
+    function triggerTreeFallVisual(pId) {
+      const tree = document.getElementById(`p${pId}-tree`);
+      const scene = document.getElementById(`p${pId}-scene`);
+      tree.classList.add('falling');
+
+      const particle = document.createElement('div');
+      particle.className = 'wood-particle';
+      particle.innerText = '+1 🪵';
+      particle.style.left = '60%';
+      particle.style.bottom = '100px';
+      scene.appendChild(particle);
+      setTimeout(() => particle.remove(), 1000);
+
+      setTimeout(() => {
+        tree.classList.remove('falling');
+        tree.classList.add('offscreen');
+        void tree.offsetWidth;
+        tree.classList.remove('offscreen');
+      }, 450);
+    }
+
+    function startTreeSearchVisual(pId, duration) {
+      const blocker = document.getElementById(`p${pId}-blocker`);
+      const overlay = document.getElementById(`p${pId}-search`);
+      const fill = document.getElementById(`p${pId}-search-fill`);
+
+      blocker.classList.add('active');
+      overlay.classList.add('active');
+
+      let start = null;
+      function step(ts) {
+        if (!start) start = ts;
+        const elapsed = ts - start;
+        const pct = Math.min(100, (elapsed / duration) * 100);
+        fill.style.width = pct + '%';
+        if (elapsed < duration) requestAnimationFrame(step);
+        else {
+          fill.style.width = '0%';
+          blocker.classList.remove('active');
+          overlay.classList.remove('active');
+        }
+      }
+      requestAnimationFrame(step);
+    }
+
+    function setButtonsState(pId, disabled) {
+      document.getElementById(`p${pId}-btn-chop`).disabled = disabled;
+      document.getElementById(`p${pId}-btn-sharpen`).disabled = disabled;
+    }
+
+    function updateMood(pId, power) {
+      const jack = document.getElementById(`p${pId}-jack`);
+      jack.classList.remove('mood-happy', 'mood-tired', 'mood-neutral');
+      if (power > 20) jack.classList.add('mood-happy');
+      else if (power < 15) jack.classList.add('mood-tired');
+      else jack.classList.add('mood-neutral');
+    }
+
+    function applyNextRound(roundIndex, target) {
+      document.getElementById('round-winner-modal').style.display = 'none';
+      [1, 2].forEach(id => {
+        document.getElementById(`p${id}-round`).innerText = roundIndex + 1;
+        document.getElementById(`p${id}-trees`).innerText = 0;
+        document.getElementById(`p${id}-target`).innerText = target;
+        document.getElementById(`p${id}-progress`).style.width = '0%';
+        setButtonsState(id, false);
+      });
+    }
+
+    function showRoundWinnerOverlay(winnerId) {
+      const modal = document.getElementById('round-winner-modal');
+      document.getElementById('round-winner-text').innerText = `Jogador ${winnerId} venceu a rodada!`;
+      modal.style.display = 'flex';
+      setTimeout(() => { modal.style.display = 'none'; }, 1800);
+    }
+
+    function endGame(winnerId) {
+      document.getElementById('winner-text').innerText = `Jogador ${winnerId} Venceu!`;
+      document.getElementById('winner-modal').style.display = 'flex';
+      const isHost = myPlayer === 1;
+      document.getElementById('reset-btn').style.display = isHost ? 'inline-block' : 'none';
+      document.getElementById('waiting-reset-msg').style.display = isHost ? 'none' : 'block';
+    }
+
+    function resetLocalUI() {
+      document.getElementById('winner-modal').style.display = 'none';
+      document.getElementById('round-winner-modal').style.display = 'none';
+      [1, 2].forEach(id => {
+        document.getElementById(`p${id}-blocker`).classList.remove('active');
+        document.getElementById(`p${id}-search`).classList.remove('active');
+        document.getElementById(`p${id}-search-fill`).style.width = '0%';
+        document.getElementById(`p${id}-progress`).style.width = '0%';
+        setButtonsState(id, true);
+      });
+    }
+
+    connect();
+  </script>
+</body>
+</html>
